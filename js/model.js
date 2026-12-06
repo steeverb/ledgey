@@ -24,7 +24,8 @@ export const GROUPS = [
   { id: 'investment', title: 'Investments' },
 ];
 
-export const HOLDERS = { me: 'Me', partner: 'Partner' };
+// Who an account or row belongs to. 'shared' is for a joint account or a card you both use.
+export const HOLDERS = { me: 'Me', partner: 'Partner', shared: 'Shared' };
 
 // Colors follow the prototype's palette.
 export function defaultCategories() {

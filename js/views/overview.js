@@ -72,10 +72,12 @@ export function render(c) {
     : '<p class="muted small">No category is above 85% of its budget.</p>'}
   </section>`;
 
-  const byHolder = Object.entries(HOLDERS).map(([k, v]) => ({ name: v, amt: totals(data, txInMonth(data, month, { holder: k })).spend }));
+  const byHolder = Object.entries(HOLDERS)
+    .map(([k, v]) => ({ id: k, name: v, amt: totals(data, txInMonth(data, month, { holder: k })).spend }))
+    .filter((h) => h.id === 'me' || h.amt > 0);
   const holderCard = `<section class="card span-6"><div class="card-head"><h2>Spending by cardholder</h2><span class="muted">${mName}</span></div>
     ${byHolder.map((h) => `<div class="kv"><span class="k">${esc(h.name)}</span><span class="num">${money(h.amt)}</span></div>`).join('')}
-    <p class="note" style="margin-top:8px">Based on the Me or Partner tag on each row. Nothing is shared between your two copies of Ledgey.</p>
+    <p class="note" style="margin-top:8px">Based on the Me, Partner or Shared tag on each row. Nothing is shared between your two copies of Ledgey.</p>
   </section>`;
 
   return head('Overview', `${plural(data.accounts.length, 'account')} on this device`)

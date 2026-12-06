@@ -210,3 +210,15 @@ test('sample CSVs round-trip through the importer', () => {
   assert.equal(p.counts.error, 0);
   assert.equal(p.counts.new, d.transactions.filter((t) => t.accountId === 's-sap' && monthOf(t.date) === month).length);
 });
+
+test('shared rows are their own cardholder group', async () => {
+  const { HOLDERS, txInMonth, totals } = await import('../js/model.js');
+  assert.equal(HOLDERS.shared, 'Shared');
+  const d = emptyData();
+  d.accounts.push({ id: 'j', name: 'Joint', kind: 'checking', code: 'JNT', owner: 'shared' });
+  const csv = 'Details,Posting Date,Description,Amount,Type,Balance,Check or Slip #\nDEBIT,10/05/2026,KEY FOOD,-50.00,DEBIT_CARD,950.00,,\n';
+  const p = previewImport(d, { accountId: 'j', fileName: 'j.csv', text: csv });
+  d.transactions.push(...commitImport(d, p, { holder: 'shared' }).transactions);
+  assert.equal(totals(d, txInMonth(d, '2026-10', { holder: 'shared' })).spend, 50);
+  assert.equal(totals(d, txInMonth(d, '2026-10', { holder: 'me' })).spend, 0);
+});

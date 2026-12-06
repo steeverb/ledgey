@@ -32,7 +32,7 @@ function chooseHtml(c) {
   return `<section class="card">${stepper()}
     <form class="form" data-form="choose">
       <label>Account<select name="accountId" required>${accountOptions(data, st.accountId || acctParam || data.accounts[0].id)}</select></label>
-      <label>Cardholder for new rows<select name="holder">${holderOptions(st.holder || data.settings.defaultHolder || 'me')}</select></label>
+      <label>Cardholder for new rows<select name="holder">${holderOptions(st.holder || byId(data.accounts, st.accountId || acctParam || data.accounts[0].id)?.owner || data.settings.defaultHolder || 'me')}</select></label>
     </form>
     <div class="drop" data-drop style="margin-top:14px">
       <p><b>Drop a CSV or PDF statement here</b></p>
@@ -201,6 +201,16 @@ export function bind(root, c) {
     c.toast(`Added ${accountLabel(acct)}.`);
     done();
   });
+
+  const acctSel = root.querySelector('[data-form="choose"] [name="accountId"]');
+  const holderSel = root.querySelector('[data-form="choose"] [name="holder"]');
+  acctSel?.addEventListener('change', () => {
+    const owner = byId(data.accounts, acctSel.value)?.owner;
+    if (owner) holderSel.value = owner;
+    st.accountId = acctSel.value;
+    st.holder = holderSel.value;
+  });
+  holderSel?.addEventListener('change', () => { st.holder = holderSel.value; });
 
   const input = root.querySelector('[data-file]');
   input?.addEventListener('change', async () => {

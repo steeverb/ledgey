@@ -7,7 +7,7 @@ import { head, holderOptions, download } from './parts.js';
 import { buildSample, isSample } from '../sample.js';
 
 export const title = 'Settings';
-export const VERSION = '1.0.0';
+export const VERSION = '1.0.1';
 let ollama = null;
 let persisted = null;
 

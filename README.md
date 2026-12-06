@@ -66,7 +66,7 @@ There's nothing to set up on your side. Your partner:
 
 Their data lives in their browser and yours lives in yours. Neither of you can see the other's. To see a figure together, one of you can send the other an encrypted backup and share the passphrase in person, though restoring a backup replaces everything in the browser that restores it. For joint accounts, the person who downloads the statements imports them.
 
-Each row has a cardholder field, Me or Partner. It's for a card you both use: the Overview shows spending by cardholder.
+Each account has an owner and each row has a cardholder: Me, Partner or Shared. Use Shared for a joint account or a card you both use. Rows imported into an account start with that account's owner, and the Overview shows spending by cardholder.
 
 Live shared data needs a small backend. The plan for that is in "Later" below.
 
