@@ -1,7 +1,7 @@
 // Overview: the month at a glance, with every figure one click from its rows.
 
 import { esc, money, monthName, plural, dateLabel, dateLabelLong } from '../util.js';
-import { buildICS } from '../ics.js';
+import { buildICS, googleCalendarUrl } from '../ics.js';
 import {
   monthTotals, budgetStatus, netWorth, alerts, txInMonth, monthProgress, HOLDERS, totals,
   cardPayments, accountLabel,
@@ -11,6 +11,14 @@ import { head, trace, noData, rowList, download } from './parts.js';
 
 export const title = 'Overview';
 let selected = null;
+
+function reminder(p) {
+  const name = accountLabel(p.account);
+  const notes = [`Statement ${dateLabelLong(p.snapshot.periodEnd)}: ${money(p.owed)} owed.`];
+  if (p.minimum != null) notes.push(`Minimum payment ${money(p.minimum)}.`);
+  notes.push('From Ledgey.');
+  return { uid: `ledgey-${p.snapshot.id}@ledgey`, date: p.dueDate, title: `Pay ${name}`, notes: notes.join(' '), alarmDays: [3, 0] };
+}
 
 export function render(c) {
   const { data, month } = c;
@@ -50,14 +58,16 @@ export function render(c) {
   };
   const when = (p) => (p.days === 0 ? 'today' : p.days === 1 ? 'tomorrow' : p.days > 1 ? `in ${plural(p.days, 'day')}` : `${plural(-p.days, 'day')} ago`);
   const payCard = pays.length ? `<section class="card span-12"><div class="card-head"><h2>Card payments</h2>
-      <button class="btn small" data-action="ics-all">Add all to Calendar</button></div>
+      <button class="btn small" data-action="ics-all">Add all to Apple Calendar</button></div>
     ${pays.map((p) => `<div class="acct-card">
       <div class="grow"><a href="#/account/${esc(p.account.id)}"><b>${esc(accountLabel(p.account))}</b></a>
         <div class="small">Due ${esc(dateLabelLong(p.dueDate))}, ${when(p)} <span class="badge ${STATE[p.state][0]}">${STATE[p.state][1]}</span></div>
         <div class="src">Statement ${esc(dateLabelLong(p.snapshot.periodEnd))}: ${money(p.owed)} owed${p.minimum != null ? `, minimum ${money(p.minimum)}` : ''}${p.paid > 0 ? ` · ${money(p.paid)} paid since` : ''}</div></div>
-      <div class="bal"><button class="btn small" data-action="ics" data-id="${esc(p.account.id)}">Add to Calendar</button></div>
+      <div class="bal row" style="gap:6px;justify-content:flex-end">
+        <a class="btn small" href="${esc(googleCalendarUrl(reminder(p)))}" target="_blank" rel="noopener">Google Calendar</a>
+        <button class="btn small" data-action="ics" data-id="${esc(p.account.id)}">Apple Calendar</button></div>
     </div>`).join('')}
-    <p class="note" style="margin-top:8px">Payments count once the card's CSV with them is imported. Add to Calendar downloads a file; open it to add the due date to your calendar, with reminders 3 days before and on the day.</p>
+    <p class="note" style="margin-top:8px">Payments count once the card's CSV with them is imported. Google Calendar opens a filled-in event: pick your own or the shared calendar, check its notification, and save. Apple Calendar downloads a file with alerts 3 days before and on the day.</p>
   </section>` : '';
 
   const alertCard = `<section class="card span-12"><div class="card-head"><h2>Alerts</h2><span class="badge ${al.length ? 'warn' : 'ok'}">${al.length || 'None'}</span></div>
@@ -101,14 +111,6 @@ export function render(c) {
   return head('Overview', `${plural(data.accounts.length, 'account')} on this device`)
     + trace(c, '<a href="#/accounts">Check source accounts</a>')
     + `<div class="grid">${accountsCard}${budgetCard}${flowCard}${al.length ? alertCard : ''}${payCard}${spendCard}${recentCard}${nearCard}${holderCard}${al.length ? '' : alertCard}</div>`;
-}
-
-function reminder(p) {
-  const name = accountLabel(p.account);
-  const notes = [`Statement ${dateLabelLong(p.snapshot.periodEnd)}: ${money(p.owed)} owed.`];
-  if (p.minimum != null) notes.push(`Minimum payment ${money(p.minimum)}.`);
-  notes.push('From Ledgey.');
-  return { uid: `ledgey-${p.snapshot.id}@ledgey`, date: p.dueDate, title: `Pay ${name}`, notes: notes.join(' '), alarmDays: [3, 0] };
 }
 
 export function bind(root, c) {

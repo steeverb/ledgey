@@ -122,7 +122,12 @@ For each card, Ledgey keeps the payment due date and minimum payment from its la
 
 The Overview's Card payments section lists each card's due date, the minimum, what's owed, and whether it's paid, using payment rows dated after the statement closed. A payment counts once you import the card's CSV that has it. A card due within a week, or overdue, also shows under Alerts.
 
-**Reminders:** Ledgey has no server, so it can't send notifications itself. Add to Calendar (one card) or Add all to Calendar downloads a calendar file. Open it and your calendar app adds an all-day event on the due date, with alerts at 9 AM three days before and on the day. On a Mac, open the file from Downloads to add it to Calendar; with iCloud it reaches your iPhone too. Add the reminders after each month's statements are in.
+**Reminders:** Ledgey has no server, so it can't send notifications itself. It hands the due date to your calendar instead. Add the reminders after each month's statements are in.
+
+- **Google Calendar** opens Google Calendar's new-event page with the payment filled in as an all-day event. Pick which calendar it goes in (yours, or a shared one so both of you see it) and save. Google applies that calendar's default notification for all-day events; change it on that page before saving if you want a different one. A link can't set reminders reliably, so Ledgey doesn't try. Set the default under Google Calendar's settings for that calendar, "All-day event notifications".
+- **Apple Calendar** downloads a calendar file with alerts at 9 AM three days before and on the day. Open it from Downloads to add it to Calendar; with iCloud it reaches your iPhone. Add all to Apple Calendar puts every unpaid card in one file.
+
+The same file can go into Google Calendar on a computer: Settings > Import & export > Import, then pick the calendar. Google often ignores the file's alerts on import, so the Google Calendar button is the better route there.
 
 ### Categories and rules
 

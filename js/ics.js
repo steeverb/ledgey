@@ -50,3 +50,18 @@ export function buildICS(events, now = new Date()) {
   lines.push('END:VCALENDAR');
   return lines.map(fold).join('\r\n') + '\r\n';
 }
+
+// A link that opens Google Calendar's new-event page, filled in. The person
+// picks which of their calendars it goes in, including a shared one, and
+// saves it. Google applies that calendar's default notifications; a link
+// can't set reminders reliably, so none are passed.
+export function googleCalendarUrl(e) {
+  const q = new URLSearchParams({
+    action: 'TEMPLATE',
+    text: e.title,
+    dates: `${e.date.replace(/-/g, '')}/${nextDay(e.date)}`,
+    details: e.notes || '',
+    crm: 'AVAILABLE',
+  });
+  return `https://calendar.google.com/calendar/render?${q}`;
+}

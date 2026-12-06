@@ -2,7 +2,7 @@
 // It caches the app's own files. It never sees your data, which lives in IndexedDB.
 // Change CACHE when you publish a new version so devices pick it up.
 
-const CACHE = 'ledgey-v1.0.3';
+const CACHE = 'ledgey-v1.0.4';
 const FILES = [
   './',
   'index.html',

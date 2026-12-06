@@ -282,3 +282,13 @@ test('calendar file has one all-day event per due date with reminders', async ()
   assert.match(text, /TRIGGER:PT9H/);
   assert.ok(text.split('\r\n').every((l) => l.length <= 75));
 });
+
+test('Google Calendar link is an all-day event with the details filled in', async () => {
+  const { googleCalendarUrl } = await import('../js/ics.js');
+  const u = new URL(googleCalendarUrl({ date: '2026-12-31', title: 'Pay Card & co', notes: 'Minimum $40.00.' }));
+  assert.equal(u.origin + u.pathname, 'https://calendar.google.com/calendar/render');
+  assert.equal(u.searchParams.get('action'), 'TEMPLATE');
+  assert.equal(u.searchParams.get('dates'), '20261231/20270101');
+  assert.equal(u.searchParams.get('text'), 'Pay Card & co');
+  assert.equal(u.searchParams.get('details'), 'Minimum $40.00.');
+});
