@@ -61,7 +61,7 @@ export function render(c) {
     }).join('')}</section>`;
   }).join('');
 
-  return head('Accounts', esc(summary))
+  return head('Accounts', esc(summary), data.accounts.length ? '<a class="btn" href="#/balances">Update balances</a>' : '')
     + (data.transactions.length ? trace(c) : '')
     + groups
     + `<details class="card" ${data.accounts.length ? '' : 'open'}><summary><b>Add an account</b></summary>${addAccountForm(data)}</details>`;

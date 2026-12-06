@@ -11,6 +11,7 @@ import * as transactions from './views/transactions.js';
 import * as categories from './views/categories.js';
 import * as networth from './views/networth.js';
 import * as accounts from './views/accounts.js';
+import * as balances from './views/balances.js';
 import * as account from './views/account.js';
 import * as importer from './views/import.js';
 import * as ask from './views/ask.js';
@@ -24,6 +25,7 @@ const ICONS = {
   categories: '<circle cx="5" cy="5" r="3.5"/><circle cx="13" cy="5" r="3.5"/><circle cx="5" cy="13" r="3.5"/><circle cx="13" cy="13" r="3.5"/>',
   networth: '<polygon points="1,15 6,9 10,12 17,3 17,17 1,17"/>',
   accounts: '<rect x="1" y="3" width="16" height="12" rx="2" fill="none" stroke="currentColor" stroke-width="2"/><rect x="1" y="6" width="16" height="2.5"/>',
+  balances: '<rect x="1" y="2" width="16" height="14" rx="2" fill="none" stroke="currentColor" stroke-width="2"/><path d="M5 9h8M9 5v8" stroke="currentColor" stroke-width="2"/>',
   import: '<polygon points="9,12 4,7 7.5,7 7.5,1 10.5,1 10.5,7 14,7"/><rect x="1" y="14" width="16" height="3"/>',
   ask: '<path d="M2 3h14v9H8l-4 4v-4H2z"/>',
   settings: '<circle cx="9" cy="9" r="3" fill="none" stroke="currentColor" stroke-width="2"/><path d="M8 0h2v3H8zM8 15h2v3H8zM0 8h3v2H0zM15 8h3v2h-3z"/>',
@@ -39,6 +41,7 @@ const NAV = [
   { group: 'Wealth' },
   { id: 'networth', label: 'Net worth', view: networth },
   { id: 'accounts', label: 'Accounts', view: accounts },
+  { id: 'balances', label: 'Update balances', view: balances },
   { group: 'Data' },
   { id: 'import', label: 'Import', view: importer },
   { id: 'ask', label: 'Ask', view: ask },

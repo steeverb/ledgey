@@ -48,7 +48,7 @@ export function render(c) {
     }).join('')}
   </section>`).join('');
 
-  return head('Net worth', `End of ${monthName(month)} ${month.slice(0, 4)}`)
+  return head('Net worth', `End of ${monthName(month)} ${month.slice(0, 4)}`, '<a class="btn" href="#/balances">Update balances</a>')
     + `<div class="grid" style="margin-top:12px">
       <section class="card span-5"><div class="card-head"><h2>Net worth</h2><span class="muted">${monthName(month)}</span></div>
         <div class="big">${money(nw.total)}</div>

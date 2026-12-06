@@ -104,6 +104,15 @@ For checking, savings and card accounts, Ledgey checks each statement: opening b
 
 Card balances are stored as negative numbers (money owed) and shown as positive amounts owed.
 
+### Keeping balances current
+
+Once a month, after statements close:
+
+- **Checking and savings:** import the CSV and tick the box that saves the running balance.
+- **Cards, retirement and brokerage:** drop in the statement PDF, or use **Update balances** (in the sidebar, and on Accounts and Net worth). It lists every account with its last balance and how old it is, with one box each. Set the date, fill in the boxes you have, leave the rest empty and save once. For cards, enter the amount owed.
+
+A balance read from a file is kept if you type one for the same account and date. A typed balance on the same date is replaced.
+
 ### Categories and rules
 
 Change a row's category on Transactions and Ledgey offers to make a rule, so similar rows go there from now on. Categories, budgets and rules are all under Categories.

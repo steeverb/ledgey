@@ -222,3 +222,19 @@ test('shared rows are their own cardholder group', async () => {
   assert.equal(totals(d, txInMonth(d, '2026-10', { holder: 'shared' })).spend, 50);
   assert.equal(totals(d, txInMonth(d, '2026-10', { holder: 'me' })).spend, 0);
 });
+
+test('Update balances: card amounts are stored as owed, typed ones replace, file ones are kept', async () => {
+  const { typedBalanceUpdates } = await import('../js/model.js');
+  const d = emptyData();
+  d.accounts.push({ id: 'k', name: 'Card', kind: 'credit' }, { id: 'r', name: '401k', kind: 'retirement' }, { id: 'c', name: 'Chk', kind: 'checking' }, { id: 's', name: 'Sav', kind: 'savings' });
+  d.balances.push(
+    { id: 'old', accountId: 'r', periodEnd: '2026-11-30', closing: 100, source: { kind: 'manual' } },
+    { id: 'pdf', accountId: 'c', periodEnd: '2026-11-30', closing: 5, source: { kind: 'pdf', file: 'x.pdf', page: 1 } },
+  );
+  const { save, kept } = typedBalanceUpdates(d, '2026-11-30', { k: '842.19', r: '250000', c: '9', s: '', nope: '1' });
+  assert.deepEqual(kept, ['c']);
+  assert.equal(save.length, 2);
+  assert.equal(save.find((b) => b.accountId === 'k').closing, -842.19);
+  const r = save.find((b) => b.accountId === 'r');
+  assert.equal(r.id, 'old'); assert.equal(r.closing, 250000);
+});

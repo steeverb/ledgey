@@ -7,7 +7,7 @@
 // Credit card balances are stored as negative numbers (money owed),
 // so for every account: closing = opening + sum(rows in the period).
 
-import { sum, cents, monthOf, addMonths, monthRange, monthLabel, monthName, plural, money } from './util.js';
+import { sum, cents, uid, monthOf, addMonths, monthRange, monthLabel, monthName, plural, money } from './util.js';
 
 export const ACCOUNT_KINDS = {
   checking: { label: 'Checking', group: 'cash', hasRows: true },
@@ -248,6 +248,27 @@ export function balanceAt(data, accountId, month) {
   const snap = list[list.length - 1];
   if (!snap) return null;
   return { snapshot: snap, amount: snap.closing, carried: monthOf(snap.periodEnd) !== month };
+}
+
+// Turns the Update balances form into balance records. `entries` maps an
+// account id to the amount as printed (a card's amount owed is positive).
+// A typed balance already on that date is replaced; a balance read from a
+// file on that date is kept, and the account is listed in `kept`.
+export function typedBalanceUpdates(data, periodEnd, entries) {
+  const save = [];
+  const kept = [];
+  for (const [accountId, raw] of Object.entries(entries)) {
+    if (raw === '' || raw == null || Number.isNaN(Number(raw))) continue;
+    const acct = byId(data.accounts, accountId);
+    if (!acct) continue;
+    const closing = cents(acct.kind === 'credit' ? -Number(raw) : Number(raw));
+    const same = data.balances.find((b) => b.accountId === accountId && b.periodEnd === periodEnd);
+    if (same && same.source?.kind && same.source.kind !== 'manual') { kept.push(accountId); continue; }
+    save.push(same
+      ? { ...same, closing }
+      : { id: uid('b'), accountId, periodEnd, periodStart: null, closing, opening: null, source: { kind: 'manual' } });
+  }
+  return { save, kept };
 }
 
 // Checks each statement balance against the rows. Returns newest first.

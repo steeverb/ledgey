@@ -2,7 +2,7 @@
 // It caches the app's own files. It never sees your data, which lives in IndexedDB.
 // Change CACHE when you publish a new version so devices pick it up.
 
-const CACHE = 'ledgey-v1.0.1';
+const CACHE = 'ledgey-v1.0.2';
 const FILES = [
   './',
   'index.html',
@@ -31,6 +31,7 @@ const FILES = [
   'js/views/categories.js',
   'js/views/import.js',
   'js/views/networth.js',
+  'js/views/balances.js',
   'js/views/overview.js',
   'js/views/parts.js',
   'js/views/settings.js',
