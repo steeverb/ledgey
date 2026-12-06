@@ -5,7 +5,7 @@ import { esc, money, dateLabel, dateLabelLong, sha256, uid, plural, monthOf, cen
 import { byId, accountLabel, ACCOUNT_KINDS, accountHasRows, HOLDERS } from '../model.js';
 import { parseCSV, guessLayout, DATE_FORMATS, headerSignature } from '../csv.js';
 import { previewImport, commitImport, accountCode } from '../importer.js';
-import { findAmounts, findPeriod, matchLabel, toStoredBalance } from '../statement.js';
+import { findAmounts, findPeriod, matchLabel, toStoredBalance, findDueDate, findMinimum } from '../statement.js';
 import { head, accountOptions, holderOptions } from './parts.js';
 import { addAccountForm, createAccount } from './accounts.js';
 
@@ -115,13 +115,19 @@ function pdfHtml(c) {
         <label>Statement end<input type="date" name="periodEnd" value="${esc(st.period?.end || '')}" required></label>
       </div>
       ${st.period?.text ? `<p class="note">Dates read from: "${esc(st.period.text)}"</p>` : ''}
+      ${owed ? `<div class="form" style="margin-top:10px">
+        <label>Payment due date<input type="date" name="dueDate" value="${esc(st.due?.date || '')}"></label>
+      </div>
+      ${st.due?.text ? `<p class="note">Due date read from: "${esc(st.due.text)}"</p>` : ''}` : ''}
       ${chosen ? `<h3 style="margin-top:14px">Closing balance: ${esc(show(chosen.amount))}</h3><div class="snippet">Page ${chosen.page}: ${esc(chosen.text)}</div>` : ''}
-      <div class="table-wrap" style="margin-top:12px"><table><thead><tr><th>Closing</th>${rows ? '<th>Opening</th>' : ''}<th>Label</th><th class="num">Amount</th><th>Page</th></tr></thead>
+      <div class="table-wrap" style="margin-top:12px"><table><thead><tr><th>Closing</th>${rows ? '<th>Opening</th>' : ''}${owed ? '<th>Minimum</th>' : ''}<th>Label</th><th class="num">Amount</th><th>Page</th></tr></thead>
       <tbody>${list.map((k, i) => `<tr>
         <td><input type="radio" name="closing" value="${i}" ${i === st.closingIdx ? 'checked' : ''} aria-label="Use as closing balance"></td>
         ${rows ? `<td><input type="radio" name="opening" value="${i}" ${i === st.openingIdx ? 'checked' : ''} aria-label="Use as opening balance"></td>` : ''}
+        ${owed ? `<td><input type="radio" name="minimum" value="${i}" ${i === st.minIdx ? 'checked' : ''} aria-label="Use as minimum payment"></td>` : ''}
         <td>${esc(k.label)}</td><td class="num">${esc(money(k.amount))}</td><td class="small">${k.page}</td></tr>`).join('')}
-        ${rows ? `<tr><td></td><td><input type="radio" name="opening" value="" ${st.openingIdx == null ? 'checked' : ''} aria-label="No opening balance"></td><td class="muted" colspan="3">No opening balance on this statement</td></tr>` : ''}
+        ${rows ? `<tr><td></td><td><input type="radio" name="opening" value="" ${st.openingIdx == null ? 'checked' : ''} aria-label="No opening balance"></td>${owed ? '<td></td>' : ''}<td class="muted" colspan="3">No opening balance on this statement</td></tr>` : ''}
+        ${owed ? `<tr><td></td>${rows ? '<td></td>' : ''}<td><input type="radio" name="minimum" value="" ${st.minIdx == null ? 'checked' : ''} aria-label="No minimum payment"></td><td class="muted" colspan="3">No minimum payment on this statement</td></tr>` : ''}
       </tbody></table></div>
       ${st.candidates.length > 80 ? '<p class="note">Showing the first 80 amounts in the file. The balance is usually on page 1.</p>' : ''}
       ${!st.candidates.length ? '<div class="notice warn">Ledgey found no amounts in this PDF. A scanned statement has no text to read; download the statement from the bank instead, or type the balance on the account page.</div>' : ''}
@@ -168,6 +174,12 @@ async function readFile(c, file) {
       st.matched = !!close;
       st.closingIdx = close ? st.candidates.indexOf(close) : null;
       st.openingIdx = open ? st.candidates.indexOf(open) : null;
+      const acctNow = byId(data.accounts, st.accountId);
+      if (acctNow?.kind === 'credit') {
+        const min = findMinimum(st.candidates, learned.minKey);
+        st.minIdx = min ? st.candidates.indexOf(min) : null;
+        st.due = findDueDate(lines);
+      } else { st.minIdx = null; st.due = null; }
       st.step = 'pdf';
     } catch (e) {
       console.error(e);
@@ -266,6 +278,8 @@ export function bind(root, c) {
   pdfForm?.addEventListener('change', (e) => {
     if (e.target.name === 'closing') { st.closingIdx = Number(e.target.value); st.matched = false; done(); }
     if (e.target.name === 'opening') st.openingIdx = e.target.value === '' ? null : Number(e.target.value);
+    if (e.target.name === 'minimum') st.minIdx = e.target.value === '' ? null : Number(e.target.value);
+    if (e.target.name === 'dueDate') st.due = { ...(st.due || {}), date: e.target.value };
     if (e.target.name === 'periodStart' || e.target.name === 'periodEnd') {
       st.period = { ...(st.period || {}), [e.target.name === 'periodStart' ? 'start' : 'end']: e.target.value };
     }
@@ -290,8 +304,11 @@ export function bind(root, c) {
       opening: open ? cents(toStoredBalance(acct.kind, open.amount)) : null,
       source: { kind: 'pdf', batchId: id, file: st.fileName, page: close.page, label: close.label },
     };
+    const minC = acct.kind === 'credit' && st.minIdx != null ? st.candidates[st.minIdx] : null;
+    const dueDate = acct.kind === 'credit' ? fd.get('dueDate') : null;
+    if (dueDate) balance.due = { date: dueDate, minimum: minC ? cents(Math.abs(minC.amount)) : null };
     const old = data.profiles.find((p) => p.accountId === acct.id) || { accountId: acct.id };
-    const profile = { ...old, accountId: acct.id, pdf: { closingKey: close.key, openingKey: open?.key || null } };
+    const profile = { ...old, accountId: acct.id, pdf: { closingKey: close.key, openingKey: open?.key || null, minKey: minC?.key || old.pdf?.minKey || null } };
     await store.saveBundle({ batches: [batch], balances: [balance], profiles: [profile] });
     c.toast(`Saved the ${dateLabelLong(periodEnd)} balance from ${st.fileName}.`);
     reset();

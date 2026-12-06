@@ -1,11 +1,13 @@
 // Overview: the month at a glance, with every figure one click from its rows.
 
-import { esc, money, monthName, plural } from '../util.js';
+import { esc, money, monthName, plural, dateLabel, dateLabelLong } from '../util.js';
+import { buildICS } from '../ics.js';
 import {
   monthTotals, budgetStatus, netWorth, alerts, txInMonth, monthProgress, HOLDERS, totals,
+  cardPayments, accountLabel,
 } from '../model.js';
 import { donut, progress } from '../charts.js';
-import { head, trace, noData, rowList } from './parts.js';
+import { head, trace, noData, rowList, download } from './parts.js';
 
 export const title = 'Overview';
 let selected = null;
@@ -16,7 +18,8 @@ export function render(c) {
   const t = monthTotals(data, month);
   const b = budgetStatus(data, month);
   const nw = netWorth(data, month);
-  const al = alerts(data, month);
+  const al = alerts(data, month, c.today);
+  const pays = cardPayments(data, c.today).filter((p) => p.days >= -30 || p.state === 'overdue');
   const today = monthProgress(month, c.today);
   const mName = monthName(month);
 
@@ -42,8 +45,23 @@ export function render(c) {
     <p class="note" style="margin-top:8px">Transfers between your own accounts and card payments are left out.</p>
   </section>`;
 
+  const STATE = {
+    paid: ['ok', 'Paid in full'], minimum: ['ok', 'Minimum paid'], overdue: ['bad', 'Overdue'], due: ['warn', 'Due'],
+  };
+  const when = (p) => (p.days === 0 ? 'today' : p.days === 1 ? 'tomorrow' : p.days > 1 ? `in ${plural(p.days, 'day')}` : `${plural(-p.days, 'day')} ago`);
+  const payCard = pays.length ? `<section class="card span-12"><div class="card-head"><h2>Card payments</h2>
+      <button class="btn small" data-action="ics-all">Add all to Calendar</button></div>
+    ${pays.map((p) => `<div class="acct-card">
+      <div class="grow"><a href="#/account/${esc(p.account.id)}"><b>${esc(accountLabel(p.account))}</b></a>
+        <div class="small">Due ${esc(dateLabelLong(p.dueDate))}, ${when(p)} <span class="badge ${STATE[p.state][0]}">${STATE[p.state][1]}</span></div>
+        <div class="src">Statement ${esc(dateLabelLong(p.snapshot.periodEnd))}: ${money(p.owed)} owed${p.minimum != null ? `, minimum ${money(p.minimum)}` : ''}${p.paid > 0 ? ` · ${money(p.paid)} paid since` : ''}</div></div>
+      <div class="bal"><button class="btn small" data-action="ics" data-id="${esc(p.account.id)}">Add to Calendar</button></div>
+    </div>`).join('')}
+    <p class="note" style="margin-top:8px">Payments count once the card's CSV with them is imported. Add to Calendar downloads a file; open it to add the due date to your calendar, with reminders 3 days before and on the day.</p>
+  </section>` : '';
+
   const alertCard = `<section class="card span-12"><div class="card-head"><h2>Alerts</h2><span class="badge ${al.length ? 'warn' : 'ok'}">${al.length || 'None'}</span></div>
-    ${al.length ? `<ul class="list">${al.map((a) => `<li class="alert-item"><span class="badge ${a.kind === 'unreconciled' ? 'bad' : 'warn'}">${esc(a.tag)}</span>
+    ${al.length ? `<ul class="list">${al.map((a) => `<li class="alert-item"><span class="badge ${a.kind === 'unreconciled' || a.kind === 'overdue' ? 'bad' : 'warn'}">${esc(a.tag)}</span>
       <div class="grow">${esc(a.text)}</div><a class="btn small" href="${esc(a.href)}">Review</a></li>`).join('')}</ul>`
     : '<p class="muted small">Every account with a statement ties out, and nothing is over budget.</p>'}
   </section>`;
@@ -82,10 +100,28 @@ export function render(c) {
 
   return head('Overview', `${plural(data.accounts.length, 'account')} on this device`)
     + trace(c, '<a href="#/accounts">Check source accounts</a>')
-    + `<div class="grid">${accountsCard}${budgetCard}${flowCard}${al.length ? alertCard : ''}${spendCard}${recentCard}${nearCard}${holderCard}${al.length ? '' : alertCard}</div>`;
+    + `<div class="grid">${accountsCard}${budgetCard}${flowCard}${al.length ? alertCard : ''}${payCard}${spendCard}${recentCard}${nearCard}${holderCard}${al.length ? '' : alertCard}</div>`;
+}
+
+function reminder(p) {
+  const name = accountLabel(p.account);
+  const notes = [`Statement ${dateLabelLong(p.snapshot.periodEnd)}: ${money(p.owed)} owed.`];
+  if (p.minimum != null) notes.push(`Minimum payment ${money(p.minimum)}.`);
+  notes.push('From Ledgey.');
+  return { uid: `ledgey-${p.snapshot.id}@ledgey`, date: p.dueDate, title: `Pay ${name}`, notes: notes.join(' '), alarmDays: [3, 0] };
 }
 
 export function bind(root, c) {
+  root.addEventListener('click', (e) => {
+    const ics = e.target.closest('[data-action="ics"],[data-action="ics-all"]');
+    if (!ics) return;
+    const pays = cardPayments(c.data, c.today).filter((p) => p.state !== 'paid' && p.days >= 0);
+    const pick = ics.dataset.action === 'ics' ? cardPayments(c.data, c.today).filter((p) => p.account.id === ics.dataset.id) : pays;
+    if (!pick.length) { c.toast('Nothing left to remind you about. Every card here is paid or past due.'); return; }
+    const file = pick.length === 1 ? `ledgey-${pick[0].account.code || 'card'}-${pick[0].dueDate}.ics` : `ledgey-card-payments-${c.today}.ics`;
+    download(file, buildICS(pick.map(reminder)), 'text/calendar');
+    c.toast(`Downloaded ${file}. Open it to add ${plural(pick.length, 'due date')} to your calendar.`);
+  });
   root.addEventListener('click', (e) => {
     const el = e.target.closest('[data-action="pick"],[data-action="donut-pick"]');
     if (!el) return;

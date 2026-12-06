@@ -7,7 +7,7 @@
 // Credit card balances are stored as negative numbers (money owed),
 // so for every account: closing = opening + sum(rows in the period).
 
-import { sum, cents, uid, monthOf, addMonths, monthRange, monthLabel, monthName, plural, money } from './util.js';
+import { sum, cents, uid, todayISO, dateLabel, monthOf, addMonths, monthRange, monthLabel, monthName, plural, money } from './util.js';
 
 export const ACCOUNT_KINDS = {
   checking: { label: 'Checking', group: 'cash', hasRows: true },
@@ -251,24 +251,63 @@ export function balanceAt(data, accountId, month) {
 }
 
 // Turns the Update balances form into balance records. `entries` maps an
-// account id to the amount as printed (a card's amount owed is positive).
-// A typed balance already on that date is replaced; a balance read from a
-// file on that date is kept, and the account is listed in `kept`.
+// account id to the amount as printed (a card's amount owed is positive), or
+// to { amount, dueDate, minimum } for a card.
+// A typed balance already on that date is replaced. A balance read from a
+// file on that date is kept (listed in `kept`), though a due date and
+// minimum can be added to it. A due date with no balance on that date is
+// listed in `needAmount`.
 export function typedBalanceUpdates(data, periodEnd, entries) {
   const save = [];
   const kept = [];
+  const needAmount = [];
+  const num = (v) => (v === '' || v == null || Number.isNaN(Number(v)) ? null : Number(v));
   for (const [accountId, raw] of Object.entries(entries)) {
-    if (raw === '' || raw == null || Number.isNaN(Number(raw))) continue;
     const acct = byId(data.accounts, accountId);
     if (!acct) continue;
-    const closing = cents(acct.kind === 'credit' ? -Number(raw) : Number(raw));
+    const e = raw && typeof raw === 'object' ? raw : { amount: raw };
+    const amount = num(e.amount);
+    const min = num(e.minimum);
+    const due = acct.kind === 'credit' && e.dueDate ? { date: e.dueDate, minimum: min == null ? null : cents(min) } : null;
+    if (amount == null && !due) continue;
     const same = data.balances.find((b) => b.accountId === accountId && b.periodEnd === periodEnd);
-    if (same && same.source?.kind && same.source.kind !== 'manual') { kept.push(accountId); continue; }
-    save.push(same
+    const fromFile = same && same.source?.kind && same.source.kind !== 'manual';
+    if (fromFile) {
+      if (due) save.push({ ...same, due });
+      if (amount != null) kept.push(accountId);
+      continue;
+    }
+    if (amount == null && !same) { needAmount.push(accountId); continue; }
+    const closing = amount == null ? same.closing : cents(acct.kind === 'credit' ? -amount : amount);
+    const rec = same
       ? { ...same, closing }
-      : { id: uid('b'), accountId, periodEnd, periodStart: null, closing, opening: null, source: { kind: 'manual' } });
+      : { id: uid('b'), accountId, periodEnd, periodStart: null, closing, opening: null, source: { kind: 'manual' } };
+    if (due) rec.due = due;
+    save.push(rec);
   }
-  return { save, kept };
+  return { save, kept, needAmount };
+}
+
+// Each card's latest statement that has a due date, with what has been paid
+// toward it since (positive rows dated after the statement closed).
+export function cardPayments(data, today) {
+  const out = [];
+  for (const acct of data.accounts) {
+    if (acct.kind !== 'credit') continue;
+    const withDue = balancesFor(data, acct.id).filter((b) => b.due?.date);
+    const snap = withDue[withDue.length - 1];
+    if (!snap) continue;
+    const owed = cents(-snap.closing);
+    const minimum = snap.due.minimum ?? null;
+    const paid = sum(data.transactions.filter((t) => t.accountId === acct.id && t.amount > 0 && t.date > snap.periodEnd), (t) => t.amount);
+    const days = Math.round((Date.parse(snap.due.date) - Date.parse(today)) / 86400000);
+    let state = 'due';
+    if (owed <= 0 || paid >= owed) state = 'paid';
+    else if (minimum != null && paid >= minimum) state = 'minimum';
+    else if (days < 0) state = 'overdue';
+    out.push({ account: acct, snapshot: snap, dueDate: snap.due.date, minimum, owed, paid, days, state });
+  }
+  return out.sort((a, b) => a.dueDate.localeCompare(b.dueDate));
 }
 
 // Checks each statement balance against the rows. Returns newest first.
@@ -363,8 +402,15 @@ export function netWorthTrend(data, endMonth, n = 6) {
 
 // ---------- alerts and trace line ----------
 
-export function alerts(data, month) {
+export function alerts(data, month, today = todayISO()) {
   const out = [];
+  for (const p of cardPayments(data, today)) {
+    if (p.state === 'overdue' && p.days >= -30) {
+      out.push({ kind: 'overdue', tag: 'Overdue', text: `${accountLabel(p.account)} was due ${dateLabel(p.dueDate)}${p.minimum != null ? `, minimum ${money(p.minimum)}` : ''}. No payment in Ledgey since the statement.`, href: `#/account/${p.account.id}` });
+    } else if (p.state === 'due' && p.days <= 7) {
+      out.push({ kind: 'due', tag: 'Payment due', text: `${accountLabel(p.account)} is due ${p.days === 0 ? 'today' : p.days === 1 ? 'tomorrow' : dateLabel(p.dueDate)}${p.minimum != null ? `, minimum ${money(p.minimum)}` : ''}.`, href: `#/account/${p.account.id}` });
+    }
+  }
   for (const acct of data.accounts) {
     for (const c of statementChecks(data, acct.id)) {
       if (c.status === 'off' && c.month <= month && c.month >= addMonths(month, -5)) {

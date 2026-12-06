@@ -238,3 +238,47 @@ test('Update balances: card amounts are stored as owed, typed ones replace, file
   const r = save.find((b) => b.accountId === 'r');
   assert.equal(r.id, 'old'); assert.equal(r.closing, 250000);
 });
+
+test('card statements: due date and minimum are read, typed, and tracked against payments', async () => {
+  const { findDueDate, findMinimum, findAmounts: fa, findPeriod: fp } = await import('../js/statement.js');
+  const { typedBalanceUpdates, cardPayments, alerts: al } = await import('../js/model.js');
+  const lines = [
+    { page: 1, text: 'Opening/Closing Date 10/14/26 - 11/13/26' },
+    { page: 1, text: 'New Balance $842.19' },
+    { page: 1, text: 'Minimum Payment Due $40.00' },
+    { page: 1, text: 'Payment Due Date: 12/08/26' },
+  ];
+  assert.equal(findDueDate(lines).date, '2026-12-08');
+  assert.equal(findDueDate([{ page: 1, text: 'Payment Due Date' }, { page: 1, text: 'January 8, 2027' }]).date, '2027-01-08');
+  assert.equal(findMinimum(fa(lines), null).amount, 40);
+  assert.equal(fp([{ page: 1, text: 'Statement date 11/13/26' }, { page: 1, text: 'Payment Due Date 12/08/26' }]).end, '2026-11-13', 'due date is not taken as the period end');
+
+  const d = emptyData();
+  d.accounts.push({ id: 'k', name: 'Card', kind: 'credit', code: 'CRD' });
+  const up = typedBalanceUpdates(d, '2026-11-13', { k: { amount: '842.19', dueDate: '2026-12-08', minimum: '40' } });
+  assert.deepEqual(up.save[0].due, { date: '2026-12-08', minimum: 40 });
+  assert.deepEqual(typedBalanceUpdates(d, '2026-11-20', { k: { amount: '', dueDate: '2026-12-08' } }).needAmount, ['k']);
+  d.balances.push(...up.save);
+
+  let p = cardPayments(d, '2026-12-03')[0];
+  assert.equal(p.state, 'due'); assert.equal(p.days, 5); assert.equal(p.owed, 842.19);
+  assert.ok(al(d, '2026-12', '2026-12-03').some((a) => a.kind === 'due'));
+  assert.equal(cardPayments(d, '2026-12-10')[0].state, 'overdue');
+  d.transactions.push({ id: 't1', accountId: 'k', date: '2026-12-01', amount: 40, description: 'Payment', categoryId: 'transfers' });
+  assert.equal(cardPayments(d, '2026-12-10')[0].state, 'minimum');
+  d.transactions.push({ id: 't2', accountId: 'k', date: '2026-12-02', amount: 802.19, description: 'Payment', categoryId: 'transfers' });
+  assert.equal(cardPayments(d, '2026-12-10')[0].state, 'paid');
+  d.transactions.push({ id: 't0', accountId: 'k', date: '2026-11-10', amount: 500, description: 'Old payment', categoryId: 'transfers' });
+  assert.equal(cardPayments(d, '2026-12-10')[0].paid, 842.19, 'payments before the statement closed do not count');
+});
+
+test('calendar file has one all-day event per due date with reminders', async () => {
+  const { buildICS } = await import('../js/ics.js');
+  const text = buildICS([{ uid: 'ledgey-x@ledgey', date: '2026-12-08', title: 'Pay Card, ending 1234', notes: 'Minimum $40.00.', alarmDays: [3, 0] }], new Date('2026-12-06T12:00:00Z'));
+  assert.match(text, /^BEGIN:VCALENDAR\r\n/);
+  assert.match(text, /DTSTART;VALUE=DATE:20261208\r\nDTEND;VALUE=DATE:20261209/);
+  assert.match(text, /SUMMARY:Pay Card\\, ending 1234/);
+  assert.match(text, /TRIGGER:-P2DT15H/);
+  assert.match(text, /TRIGGER:PT9H/);
+  assert.ok(text.split('\r\n').every((l) => l.length <= 75));
+});

@@ -113,6 +113,17 @@ Once a month, after statements close:
 
 A balance read from a file is kept if you type one for the same account and date. A typed balance on the same date is replaced.
 
+### Card payments and reminders
+
+For each card, Ledgey keeps the payment due date and minimum payment from its latest statement:
+
+- **From the PDF:** Ledgey reads the payment due date and picks the "Minimum Payment Due" line. Check both before saving; the minimum label is remembered per card like the balance.
+- **Typed in:** Update balances has a due date and minimum box next to each card.
+
+The Overview's Card payments section lists each card's due date, the minimum, what's owed, and whether it's paid, using payment rows dated after the statement closed. A payment counts once you import the card's CSV that has it. A card due within a week, or overdue, also shows under Alerts.
+
+**Reminders:** Ledgey has no server, so it can't send notifications itself. Add to Calendar (one card) or Add all to Calendar downloads a calendar file. Open it and your calendar app adds an all-day event on the due date, with alerts at 9 AM three days before and on the day. On a Mac, open the file from Downloads to add it to Calendar; with iCloud it reaches your iPhone too. Add the reminders after each month's statements are in.
+
 ### Categories and rules
 
 Change a row's category on Transactions and Ledgey offers to make a rule, so similar rows go there from now on. Categories, budgets and rules are all under Categories.
@@ -166,6 +177,7 @@ js/statement.js        finding balances and periods in statement text
 js/pdfreader.js        PDF.js wrapper
 js/ask.js              question reading, Ollama call, answers
 js/crypto.js           encrypted backups
+js/ics.js              calendar files for card payment reminders
 js/charts.js           SVG charts
 js/sample.js           made-up sample data
 js/views/*.js          one file per screen: render(ctx) returns HTML, bind(root, ctx) wires events

@@ -75,7 +75,7 @@ export function findPeriod(lines) {
   }
   const dates = [];
   const single = new RegExp(anyDate, 'gi');
-  for (const line of lines.filter((l) => l.page === 1)) {
+  for (const line of lines.filter((l) => l.page === 1 && !/\bdue\b/i.test(l.text))) {
     for (const m of line.text.matchAll(single)) {
       const d = readAnyDate(m[0]);
       if (d) dates.push(d);
@@ -83,6 +83,27 @@ export function findPeriod(lines) {
   }
   dates.sort();
   return dates.length ? { start: null, end: dates[dates.length - 1], text: null, page: 1 } : null;
+}
+
+// Finds a card statement's payment due date, such as "Payment Due Date: 01/08/27"
+// or "Payment Due Date" with the date on the next line.
+export function findDueDate(lines) {
+  const anyDate = new RegExp(`(?:${NUM_DATE}|${WORD_DATE})`, 'i');
+  for (let i = 0; i < lines.length; i++) {
+    const line = lines[i];
+    if (!/payment\s+due\s+date|due\s+date/i.test(line.text)) continue;
+    const after = line.text.split(/due\s+date/i).pop();
+    let m = after.match(anyDate);
+    if (!m && lines[i + 1]?.page === line.page) m = lines[i + 1].text.match(anyDate);
+    const d = m && readAnyDate(m[0]);
+    if (d) return { date: d, text: line.text, page: line.page };
+  }
+  return null;
+}
+
+// Picks the "Minimum Payment Due" amount, by the learned label first.
+export function findMinimum(candidates, learnedKey) {
+  return matchLabel(candidates, learnedKey) || candidates.find((c) => /minimum payment/.test(c.key)) || null;
 }
 
 // Credit card statements print what you owe as a positive number.

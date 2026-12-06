@@ -121,6 +121,7 @@ export function buildSample(today, categories = []) {
         id: `s-bal-${a.id}-${m}`, accountId: a.id, periodStart: mi === 0 ? start : null, periodEnd: end,
         closing: running, opening: mi === 0 ? opening : null,
         source: { kind: 'pdf', batchId, file: `${a.code.toLowerCase()}_statement_${m}.pdf`, page: 1, label: a.kind === 'credit' ? 'New Balance' : 'Ending Balance' },
+        ...(a.kind === 'credit' ? { due: { date: new Date(Date.parse(end) + 25 * 86400000).toISOString().slice(0, 10), minimum: cents(Math.max(35, Math.round(-running * 0.02))) } } : {}),
       });
     });
   }
